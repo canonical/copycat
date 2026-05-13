@@ -57,10 +57,10 @@ function patternSelectOptions(currentValue) {
 
 function contentPreview(section) {
   const parts = [];
-  if (section.paragraphs && section.paragraphs.length)
-    parts.push(section.paragraphs[0]);
-  if (section.list_items && section.list_items.length)
-    parts.push(section.list_items.slice(0, 3).map(i => `• ${i}`).join("  "));
+  const d = section.data || {};
+  if (d.body) parts.push(d.body);
+  if (d.list_items && d.list_items.length)
+    parts.push(d.list_items.slice(0, 3).map(i => `• ${i}`).join("  "));
   return parts.join(" — ") || "(no body text)";
 }
 

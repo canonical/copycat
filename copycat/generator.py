@@ -25,13 +25,14 @@ def _render_hero(data: dict) -> str:
     body_html = f"<p>{body}</p>" if body else ""
 
     return f"""  <section class="p-section--hero">
-    <div class="row--50-50">
+    <div class="row row--50-50">
       <div class="col">
         <h1>{title}</h1>
         {subtitle_html}
         {body_html}
         {cta}
       </div>
+      <div class="col"></div>
     </div>
   </section>"""
 
@@ -48,8 +49,10 @@ def _render_basic_section(data: dict) -> str:
         list_html = f"<ul>\n          {lis}\n        </ul>"
 
     return f"""  <section class="p-section">
-    <div class="row--50-50">
+    <div class="u-fixed-width">
       <hr class="p-rule" />
+    </div>
+    <div class="row row--50-50">
       <div class="col">
         <h2>{title}</h2>
       </div>
