@@ -1,0 +1,7 @@
+{% from "_macros/vf_resources.jinja" import vf_resources %}
+{% call(slot) vf_resources(
+    title=title,
+    blocks=blocks,
+    padding=padding
+) %}
+{% endcall %}

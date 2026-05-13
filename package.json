@@ -1,0 +1,27 @@
+{
+  "name": "copycat",
+  "version": "1.0.0",
+  "description": "Turn a publicly-shared Google Doc into a [Vanilla Framework](https://vanillaframework.io/) web page using AI.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/canonical/copycat.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/canonical/copycat/issues"
+  },
+  "homepage": "https://github.com/canonical/copycat#readme",
+  "dependencies": {
+    "vanilla-framework": "^4.51.0"
+  }
+}

@@ -9,26 +9,40 @@ Available Vanilla Framework patterns and when to use each:
 hero
   - The very first section of the page (H1 heading)
   - Main value proposition, tagline, introductory copy
-  - May have a primary CTA button and a short subtitle
+  - Layout: "50/50" (default), supports "50/50-full-width-image", "25/75", "75/25", "fallback"
+  - Uses block-based content: description blocks, cta-block with primary/secondary/link
   - Example: "Ubuntu for Enterprise — The world's #1 open source OS"
 
 basic-section
   - Content-heavy sections: paragraphs, bullet lists, feature explanations
   - H2 or H3 headings with descriptive body text or lists
   - Default choice when no other pattern fits better
-  - Example: "Why Ubuntu? — Reliable, secure, and open source [bullet list]"
+  - Uses block-based content: description blocks, list blocks (with tick/bullet/cross items), cta-block
+  - Example: "Why Ubuntu? — Reliable, secure, and open source [tick list]"
 
 cta-section
   - Short sections whose primary purpose is driving one user action
   - Minimal text, one clear button/link
-  - "Get started", "Download", "Contact us", "Try for free" sections
+  - Variant "block" with layout "100" (full width) or "25-75" (split)
+  - Uses block-based content: description blocks, cta blocks with primary/secondary/link
   - Example: "Ready to get started? — [Download Ubuntu]"
 
 resources
   - Sections listing 3 or more comparable, discrete items
   - Product listings, use cases, feature comparisons, partner logos
-  - Content naturally fits a card grid layout
+  - Content naturally fits a card/article grid layout
+  - Each resource item has title (with optional link), description, and optional metadata
   - Example: "Our products — Ubuntu Server | Ubuntu Desktop | Ubuntu Core"
+
+equal-heights-row
+  - Sections that break down a value proposition into 3-4 parallel sub-items
+  - Each item has a subheading, description paragraph, and optional link
+  - Content is structured as a card grid where each card has equal height
+  - Example: "What makes up X? — Item1: desc | Item2: desc | Item3: desc"
+
+metadata
+  - Not rendered on the page. Contains page-level metadata like title, description, URL.
+  - Should be skipped during page generation.
 """
 
 _SYSTEM_PROMPT = f"""You are a web page layout expert for canonical.com.
@@ -47,22 +61,28 @@ Rules:
 
 _USER_PROMPT_TEMPLATE = """Map these document sections to Vanilla Framework patterns.
 
+If a section already has a "pattern" field from the copy doc template, respect it — use that pattern unless it's clearly wrong.
+Skip sections with pattern "metadata" (they are not page content).
+
 Sections:
 {sections_json}
 
 Return a JSON array — one object per section — with these fields:
   section_id   : string  (copy from input)
   heading      : string  (copy from input)
-  pattern      : "hero" | "basic-section" | "cta-section" | "resources"
+  pattern      : "hero" | "basic-section" | "cta-section" | "resources" | "equal-heights-row" | "metadata"
   reasoning    : string  (one sentence: why this pattern fits)
   data         : object  (content fields, see schema below)
 
 Data schema per pattern:
-  hero         : {{ title, subtitle?, body?, cta_primary_text?, cta_primary_link? }}
-  basic-section: {{ title, body?, list_items? }}
-  cta-section  : {{ title?, body?, cta_primary_text, cta_primary_link?,
-                    cta_secondary_text?, cta_secondary_link? }}
-  resources    : {{ title, resources: [{{ title, description, link?, link_text? }}] }}
+  hero              : {{ title, subtitle?, body?, cta_primary_text?, cta_primary_link?,
+                        cta_secondary_text?, cta_secondary_link? }}
+  basic-section     : {{ title, body?, list_items? }}
+  cta-section       : {{ title?, body?, cta_primary_text, cta_primary_link?,
+                        cta_secondary_text?, cta_secondary_link? }}
+  resources         : {{ title, resources: [{{ title, description, link?, link_text? }}] }}
+  equal-heights-row : {{ title, body?, items: [{{ title, body?, link_text?, link_url? }}] }}
+  metadata          : {{}}  (empty object — skip during rendering)
 
 All fields are strings unless marked as arrays. Omit a field (don't include the key)
 rather than setting it to null or an empty string.
@@ -74,7 +94,6 @@ def map_sections_to_patterns(sections: list[dict]) -> list[dict]:
     if not api_key:
         raise ValueError("ANTHROPIC_API_KEY is not set in the environment.")
 
-    # AI_MODEL lets you swap models without touching code (e.g. claude-opus-4-7, claude-haiku-4-5)
     model = os.environ.get("AI_MODEL", "claude-sonnet-4-6")
 
     client = anthropic.Anthropic(api_key=api_key)
@@ -95,7 +114,6 @@ def map_sections_to_patterns(sections: list[dict]) -> list[dict]:
 
     raw = response.content[0].text.strip()
 
-    # Strip accidental markdown code fences
     raw = re.sub(r"^```(?:json)?\s*", "", raw)
     raw = re.sub(r"\s*```$", "", raw)
 

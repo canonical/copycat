@@ -1,19 +1,20 @@
 /* Copycat — doc-to-page UI */
 
 const PATTERNS = [
-  { value: "hero",          label: "Hero" },
-  { value: "basic-section", label: "Basic Section" },
-  { value: "cta-section",   label: "CTA Section" },
-  { value: "resources",     label: "Resources" },
+  { value: "hero",              label: "Hero" },
+  { value: "basic-section",     label: "Basic Section" },
+  { value: "cta-section",       label: "CTA Section" },
+  { value: "resources",         label: "Resources" },
+  { value: "equal-heights-row", label: "Equal Heights Row" },
+  { value: "metadata",          label: "Metadata (skip)" },
 ];
 
-// ── State ────────────────────────────────────────────────────────────
 let state = {
-  sections: [],   // array of section objects from /api/parse
+  sections: [],
   generatedHtml: "",
+  debug: {},
 };
 
-// ── DOM refs ─────────────────────────────────────────────────────────
 const step1    = document.getElementById("step-1");
 const step2    = document.getElementById("step-2");
 const step3    = document.getElementById("step-3");
@@ -28,8 +29,8 @@ const sectionsList    = document.getElementById("sections-list");
 const step1Status     = document.getElementById("step-1-status");
 const step2Status     = document.getElementById("step-2-status");
 const previewFrame    = document.getElementById("preview-frame");
-
-// ── Helpers ───────────────────────────────────────────────────────────
+const debugParsed     = document.getElementById("debug-parsed");
+const debugRaw        = document.getElementById("debug-raw");
 
 function showStep(n) {
   step1.style.display = n === 1 ? "" : "none";
@@ -38,15 +39,26 @@ function showStep(n) {
 }
 
 function setStatus(el, type, message) {
-  // type: "info" | "error" | "loading" | ""
   if (!message) { el.innerHTML = ""; return; }
-  const icons = { error: "✖", info: "ℹ", loading: "" };
-  const colors = { error: "#c7162b", info: "#0066cc", loading: "#333" };
-  el.innerHTML = `
-    <div style="display:flex;align-items:center;gap:0.5rem;color:${colors[type] || "#333"}">
-      ${type === "loading" ? '<span class="spinner"></span>' : `<strong>${icons[type]}</strong>`}
-      <span>${message}</span>
-    </div>`;
+  const typeMap = { error: "negative", info: "caution", loading: "information" };
+  if (type === "loading") {
+    el.innerHTML = `
+      <div class="p-notification--${typeMap[type]}">
+        <div class="p-notification__content">
+          <div class="p-notification__message">
+            <span class="spinner"></span> ${escHtml(message)}
+          </div>
+        </div>
+      </div>`;
+  } else {
+    el.innerHTML = `
+      <div class="p-notification--${typeMap[type]}">
+        <div class="p-notification__content">
+          <h5 class="p-notification__title">${type === "error" ? "Error" : "Info"}</h5>
+          <p class="p-notification__message">${escHtml(message)}</p>
+        </div>
+      </div>`;
+  }
 }
 
 function patternSelectOptions(currentValue) {
@@ -57,6 +69,13 @@ function patternSelectOptions(currentValue) {
 
 function contentPreview(section) {
   const parts = [];
+  const d = section.data || {};
+  if (section.pattern === "metadata") return "(page metadata — not rendered)";
+  if (d.body) parts.push(d.body);
+  if (d.items && d.items.length)
+    parts.push(d.items.map(i => i.title || i.body).filter(Boolean).slice(0, 3).join(" | "));
+  if (d.resources && d.resources.length)
+    parts.push(d.resources.map(r => r.title).filter(Boolean).slice(0, 3).join(" | "));
   if (section.paragraphs && section.paragraphs.length)
     parts.push(section.paragraphs[0]);
   if (section.list_items && section.list_items.length)
@@ -64,11 +83,24 @@ function contentPreview(section) {
   return parts.join(" — ") || "(no body text)";
 }
 
-// ── Render section review cards ───────────────────────────────────────
+function renderDebug() {
+  if (debugParsed) {
+    debugParsed.textContent = JSON.stringify(state.debug.parsed_sections || [], null, 2);
+  }
+  if (debugRaw) {
+    const info = {
+      document_title: state.debug.document_title,
+      total_elements: state.debug.total_elements,
+      total_sections: state.debug.total_sections,
+      raw_elements: state.debug.raw_elements || [],
+    };
+    debugRaw.textContent = JSON.stringify(info, null, 2);
+  }
+}
 
 function renderSections(sections) {
   sectionsList.innerHTML = sections.map((s, idx) => `
-    <div class="p-card section-card" data-idx="${idx}">
+    <div class="p-card section-card" data-idx="${idx}" style="margin-bottom:1.5rem;">
       <div class="row">
         <div class="col-7">
           <span class="pattern-badge" id="badge-${idx}">${s.pattern}</span>
@@ -98,16 +130,12 @@ function escHtml(str) {
   return d.innerHTML;
 }
 
-// ── Event: pattern dropdown changed ──────────────────────────────────
-
 function onPatternChange(select) {
   const idx = parseInt(select.dataset.idx, 10);
   state.sections[idx].pattern = select.value;
   const badge = document.getElementById(`badge-${idx}`);
   if (badge) badge.textContent = select.value;
 }
-
-// ── Event: Parse button ───────────────────────────────────────────────
 
 parseBtn.addEventListener("click", async () => {
   const url = docUrlInput.value.trim();
@@ -118,6 +146,7 @@ parseBtn.addEventListener("click", async () => {
 
   parseBtn.disabled = true;
   setStatus(step1Status, "loading", "Fetching and parsing document…");
+  console.log("[copycat] Parsing URL:", url);
 
   try {
     const res = await fetch("/api/parse", {
@@ -126,6 +155,7 @@ parseBtn.addEventListener("click", async () => {
       body: JSON.stringify({ url }),
     });
     const data = await res.json();
+    console.log("[copycat] API response:", data);
 
     if (!res.ok || data.error) {
       setStatus(step1Status, "error", data.error || "Parse failed.");
@@ -133,14 +163,24 @@ parseBtn.addEventListener("click", async () => {
     }
 
     state.sections = data.sections;
+    state.debug = data.debug || {};
+    state.debug.parsed_sections = data.parsed_sections || [];
 
-    // Pre-fill page title from the first hero heading if present
+    console.log("[copycat] Parsed sections:", data.parsed_sections);
+    console.log("[copycat] Debug info:", data.debug);
+    console.log("[copycat] AI mappings:", data.sections);
+
     const hero = state.sections.find(s => s.pattern === "hero");
-    if (hero && !pageTitleInput.value) {
+    const metaSection = (data.parsed_sections || []).find(s => s.pattern === "metadata");
+    const metaTitle = metaSection?.metadata?.title || metaSection?.heading;
+    if (metaTitle && !pageTitleInput.value) {
+      pageTitleInput.value = metaTitle;
+    } else if (hero && !pageTitleInput.value) {
       pageTitleInput.value = hero.heading;
     }
 
     renderSections(state.sections);
+    renderDebug();
     setStatus(step1Status, "", "");
     showStep(2);
   } catch (err) {
@@ -150,11 +190,10 @@ parseBtn.addEventListener("click", async () => {
   }
 });
 
-// ── Event: Generate button ────────────────────────────────────────────
-
 genBtn.addEventListener("click", async () => {
   genBtn.disabled = true;
   setStatus(step2Status, "loading", "Generating page…");
+  console.log("[copycat] Generating page with sections:", state.sections);
 
   try {
     const res = await fetch("/api/generate", {
@@ -173,9 +212,9 @@ genBtn.addEventListener("click", async () => {
     }
 
     state.generatedHtml = data.html;
-
-    // Write HTML into the iframe via srcdoc
     previewFrame.srcdoc = data.html;
+
+    console.log("[copycat] Generated HTML length:", data.html.length);
 
     setStatus(step2Status, "", "");
     showStep(3);
@@ -186,16 +225,12 @@ genBtn.addEventListener("click", async () => {
   }
 });
 
-// ── Event: Back buttons ───────────────────────────────────────────────
-
 backBtn.addEventListener("click", () => {
   setStatus(step2Status, "", "");
   showStep(1);
 });
 
 backToReviewBtn.addEventListener("click", () => showStep(2));
-
-// ── Event: Download ───────────────────────────────────────────────────
 
 downloadBtn.addEventListener("click", () => {
   if (!state.generatedHtml) return;
@@ -207,5 +242,4 @@ downloadBtn.addEventListener("click", () => {
   URL.revokeObjectURL(a.href);
 });
 
-// ── Init ──────────────────────────────────────────────────────────────
 showStep(1);

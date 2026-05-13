@@ -1,0 +1,9 @@
+{% from "_macros/vf_cta-section.jinja" import vf_cta_section %}
+{% call(slot) vf_cta_section(
+    title_text=title_text,
+    variant=variant,
+    layout=layout,
+    attrs=attrs,
+    blocks=blocks
+) %}
+{% endcall %}
