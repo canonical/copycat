@@ -16,6 +16,97 @@ def _button(text: str | None, href: str | None, modifier: str = "positive") -> s
     return f'<a href="{url}" class="p-button--{modifier}">{_e(text)}</a>'
 
 
+# ── Basic-section block renderers ─────────────────────────────────────
+
+
+def _render_block_list(block: dict) -> str:
+    style = (block.get("style") or "bullet").lower()
+    items = block.get("items") or []
+    if not items:
+        return ""
+    if style == "numbered":
+        lis = "\n          ".join(f"<li>{_e(i)}</li>" for i in items)
+        return f"<ol>\n          {lis}\n        </ol>"
+    if style == "status":
+        lis = "\n          ".join(
+            f'<li class="p-list__item is-ticked">{_e(i)}</li>' for i in items
+        )
+        return f'<ul class="p-list">\n          {lis}\n        </ul>'
+    # bullet (default)
+    lis = "\n          ".join(f"<li>{_e(i)}</li>" for i in items)
+    return f"<ul>\n          {lis}\n        </ul>"
+
+
+def _render_block_code(block: dict) -> str:
+    language = block.get("language") or ""
+    content = _html.escape(block.get("content") or "")
+    lang_attr = f' class="language-{_e(language)}"' if language else ""
+    return f"<pre><code{lang_attr}>{content}</code></pre>"
+
+
+_NOTIFICATION_MODIFIER = {
+    "information": "information",
+    "success": "positive",
+    "caution": "caution",
+    "negative": "negative",
+}
+
+
+def _render_block_notification(block: dict) -> str:
+    ntype = (block.get("notification_type") or "information").lower()
+    modifier = _NOTIFICATION_MODIFIER.get(ntype, "information")
+    text = _e(block.get("text") or "")
+    return (
+        f'<div class="p-notification--{modifier}">\n'
+        f'          <div class="p-notification__content">\n'
+        f'            <p class="p-notification__message">{text}</p>\n'
+        f"          </div>\n"
+        f"        </div>"
+    )
+
+
+def _render_block_cta(block: dict) -> str:
+    primary = _button(block.get("primary_text"), block.get("primary_link"))
+    secondary = _button(
+        block.get("secondary_text"), block.get("secondary_link"), modifier="neutral"
+    )
+    link_text = _e(block.get("link_text"))
+    link_href = _e(block.get("link_href") or "#")
+    link_html = f'<a href="{link_href}">{link_text}</a>' if link_text else ""
+    if not any([primary, secondary, link_html]):
+        return ""
+    return (
+        f'<div class="p-cta-block">\n'
+        f"          {primary}\n"
+        f"          {secondary}\n"
+        f"          {link_html}\n"
+        f"        </div>"
+    )
+
+
+_BLOCK_RENDERERS = {
+    "list": _render_block_list,
+    "code": _render_block_code,
+    "notification": _render_block_notification,
+    "cta": _render_block_cta,
+}
+
+
+def _render_blocks(blocks: list) -> str:
+    parts = []
+    for b in blocks:
+        btype = (b.get("type") or "").lower()
+        renderer = _BLOCK_RENDERERS.get(btype)
+        if renderer:
+            rendered = renderer(b)
+            if rendered:
+                parts.append(rendered)
+    return "\n        ".join(parts)
+
+
+# ── Pattern renderers ─────────────────────────────────────────────────
+
+
 def _render_hero(data: dict, variant: str = "") -> str:
     title = _e(data.get("title"))
     subtitle = _e(data.get("subtitle"))
@@ -59,22 +150,22 @@ def _render_hero(data: dict, variant: str = "") -> str:
 def _render_basic_section(data: dict, variant: str = "") -> str:
     title = _e(data.get("title"))
     body = _e(data.get("body"))
-    items = data.get("list_items") or []
+
+    blocks = data.get("blocks") or []
+    # Legacy fallback: plain list_items renders as a bullet list block
+    if not blocks and data.get("list_items"):
+        blocks = [{"type": "list", "style": "bullet", "items": data["list_items"]}]
 
     body_html = f"<p>{body}</p>" if body else ""
-    list_html = ""
-    if items:
-        lis = "\n          ".join(f"<li>{_e(i)}</li>" for i in items)
-        list_html = f"<ul>\n          {lis}\n        </ul>"
+    blocks_html = _render_blocks(blocks)
 
     if "full" in variant:
-        # full-width: title and content stack vertically
         return f"""  <section class="p-section">
     <div class="u-fixed-width">
       <hr class="p-rule" />
       <h2>{title}</h2>
       {body_html}
-      {list_html}
+      {blocks_html}
     </div>
   </section>"""
 
@@ -89,7 +180,7 @@ def _render_basic_section(data: dict, variant: str = "") -> str:
       </div>
       <div class="col">
         {body_html}
-        {list_html}
+        {blocks_html}
       </div>
     </div>
   </section>"""

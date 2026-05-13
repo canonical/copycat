@@ -48,7 +48,13 @@ Return a JSON array — one object per section:
 
 Data schema per pattern:
   hero         : {{ title, subtitle?, body?, cta_primary_text?, cta_primary_link? }}
-  basic-section: {{ title, body?, list_items? }}
+  basic-section: {{ title, body?,
+                    blocks?: [
+                      {{ type: "list", style?: "bullet"|"numbered"|"status", items: string[] }}
+                      {{ type: "code", language?: string, content: string }}
+                      {{ type: "notification", notification_type?: "information"|"success"|"caution"|"negative", text: string }}
+                      {{ type: "cta", primary_text?, primary_link?, secondary_text?, secondary_link?, link_text?, link_href? }}
+                    ] }}
   cta-section  : {{ title?, body?, cta_primary_text, cta_primary_link?,
                     cta_secondary_text?, cta_secondary_link? }}
   resources    : {{ title, resources: [{{ title, description, link?, link_text?, category? }}] }}

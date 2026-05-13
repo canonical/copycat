@@ -8,7 +8,7 @@
 
 ## Last updated
 
-**2026-05-13** — Implemented variant rendering for all four patterns.
+**2026-05-13** — Added typed content blocks to basic-section (list, code, notification, CTA block).
 
 ---
 
@@ -18,7 +18,7 @@
 - `copycat/fetcher.py` — converts a Google Doc URL to its export URL and fetches HTML
 - `copycat/parser.py` — splits exported HTML into sections on H1/H2/H3 boundaries; unwraps Google redirect links
 - `copycat/mapper.py` — sends parsed sections to the AI model using `docs/vanilla-pattern-review.md` as the system prompt; returns richer JSON including `ideal_pattern`, `variant`, `heuristics`, `issues` per section
-- `copycat/generator.py` — renders all 4 patterns with variant support: hero (`fallback`), basic-section (`full-width`), cta-section (`25/75`), resources (`with categories`)
+- `copycat/generator.py` — renders all 4 patterns with variant support; basic-section supports typed content blocks: list (bullet/numbered/status), code, notification (4 types), CTA block
 - `copycat/generator.py` — renders all 4 patterns (hero, basic-section, cta-section, resources) as Vanilla Framework HTML
 - `templates/index.html` + `static/js/app.js` — 3-step UI: URL input → section review cards with pattern dropdowns → iframe preview + download
 
