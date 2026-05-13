@@ -57,23 +57,48 @@ function patternSelectOptions(currentValue) {
 
 function contentPreview(section) {
   const parts = [];
-  if (section.paragraphs && section.paragraphs.length)
-    parts.push(section.paragraphs[0]);
-  if (section.list_items && section.list_items.length)
-    parts.push(section.list_items.slice(0, 3).map(i => `• ${i}`).join("  "));
+  const d = section.data || {};
+  if (d.body) parts.push(d.body);
+  if (d.list_items && d.list_items.length)
+    parts.push(d.list_items.slice(0, 3).map(i => `• ${i}`).join("  "));
   return parts.join(" — ") || "(no body text)";
 }
 
 // ── Render section review cards ───────────────────────────────────────
+
+function renderVariantBadge(variant) {
+  if (!variant) return "";
+  return `<span class="variant-badge">${escHtml(variant)}</span>`;
+}
+
+function renderIdealPattern(s) {
+  if (!s.ideal_pattern || s.ideal_pattern === s.pattern) return "";
+  return `<span class="ideal-pattern-note">ideal: ${escHtml(s.ideal_pattern)}</span>`;
+}
+
+function renderIssues(issues) {
+  if (!issues || !issues.length) return "";
+  return `<ul class="section-issues">${issues.map(i => `<li>${escHtml(i)}</li>`).join("")}</ul>`;
+}
+
+function renderHeuristics(heuristics) {
+  if (!heuristics || !heuristics.length) return "";
+  return `<div class="heuristic-tags">${heuristics.map(h => `<span class="heuristic-tag">${escHtml(h)}</span>`).join("")}</div>`;
+}
 
 function renderSections(sections) {
   sectionsList.innerHTML = sections.map((s, idx) => `
     <div class="p-card section-card" data-idx="${idx}">
       <div class="row">
         <div class="col-7">
-          <span class="pattern-badge" id="badge-${idx}">${s.pattern}</span>
+          <div class="section-badges">
+            <span class="pattern-badge" id="badge-${idx}">${escHtml(s.pattern)}</span>
+            ${renderVariantBadge(s.variant)}
+            ${renderIdealPattern(s)}
+          </div>
           <h3 class="p-heading--5" style="margin-bottom:0.25rem;">${escHtml(s.heading)}</h3>
           <p class="content-preview">${escHtml(contentPreview(s))}</p>
+          ${renderIssues(s.issues)}
         </div>
         <div class="col-5">
           <label class="p-form__label" for="pattern-${idx}">Pattern</label>
@@ -86,6 +111,7 @@ function renderSections(sections) {
             ${patternSelectOptions(s.pattern)}
           </select>
           <p class="reasoning">${escHtml(s.reasoning || "")}</p>
+          ${renderHeuristics(s.heuristics)}
         </div>
       </div>
     </div>

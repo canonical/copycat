@@ -8,7 +8,7 @@
 
 ## Last updated
 
-**2026-05-13** — Initial scaffold created. All core modules written; no end-to-end testing done yet.
+**2026-05-13** — Added typed content blocks to basic-section (list, code, notification, CTA block).
 
 ---
 
@@ -17,7 +17,8 @@
 - `python app.py` starts the Flask server on port 8000
 - `copycat/fetcher.py` — converts a Google Doc URL to its export URL and fetches HTML
 - `copycat/parser.py` — splits exported HTML into sections on H1/H2/H3 boundaries; unwraps Google redirect links
-- `copycat/mapper.py` — sends parsed sections to the AI model and returns JSON pattern mappings; model is configurable via `AI_MODEL` env var
+- `copycat/mapper.py` — sends parsed sections to the AI model using `docs/vanilla-pattern-review.md` as the system prompt; returns richer JSON including `ideal_pattern`, `variant`, `heuristics`, `issues` per section
+- `copycat/generator.py` — renders all 4 patterns with variant support; basic-section supports typed content blocks: list (bullet/numbered/status), code, notification (4 types), CTA block
 - `copycat/generator.py` — renders all 4 patterns (hero, basic-section, cta-section, resources) as Vanilla Framework HTML
 - `templates/index.html` + `static/js/app.js` — 3-step UI: URL input → section review cards with pattern dropdowns → iframe preview + download
 
@@ -26,6 +27,7 @@
 ## What's broken or incomplete
 
 - **Not end-to-end tested** — the full pipeline (URL → parsed sections → AI mapping → generated HTML) has not been run against a real Google Doc
+- **Hero right column is empty** — `row--50-50` leaves a blank right half because images are not supported; once image extraction is added the right col should receive it
 - **Images not supported** — images in the Google Doc are silently ignored; no placeholder is inserted in the generated page
 - **Pre-heading content dropped** — text appearing before the first H1/H2/H3 in the doc is not collected; the parser starts at the first heading
 - **Pattern switch data mismatch** — when the user changes a pattern dropdown, the `data` object remains what the AI generated for the original pattern; the new pattern renderer just uses what fields it finds, which usually works but can produce thin output

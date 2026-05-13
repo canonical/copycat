@@ -24,7 +24,7 @@ def fetch_google_doc(url: str) -> str:
     except requests.RequestException as e:
         raise ValueError(f"Failed to fetch document: {e}") from e
 
-    if resp.status_code == 403:
+    if resp.status_code in (401, 403):
         raise ValueError(
             "Document is not publicly accessible. "
             "In Google Docs, click Share → 'Anyone with the link' → Viewer."
