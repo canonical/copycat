@@ -1,101 +1,98 @@
 import os
 import re
 import json
-import anthropic
+from pathlib import Path
+from openai import OpenAI
 
-_KNOWLEDGE_BASE = """
-Available Vanilla Framework patterns and when to use each:
+_PATTERNS_DOC = (Path(__file__).resolve().parent.parent / "docs" / "vanilla-pattern-review.md").read_text()
 
-hero
-  - The very first section of the page (H1 heading)
-  - Main value proposition, tagline, introductory copy
-  - May have a primary CTA button and a short subtitle
-  - Example: "Ubuntu for Enterprise — The world's #1 open source OS"
+_SYSTEM_PROMPT = f"""You are a Vanilla Framework pattern reviewer for canonical.com.
+You review parsed copy doc sections and assign each one the best Vanilla Framework pattern and variant.
 
-basic-section
-  - Content-heavy sections: paragraphs, bullet lists, feature explanations
-  - H2 or H3 headings with descriptive body text or lists
-  - Default choice when no other pattern fits better
-  - Example: "Why Ubuntu? — Reliable, secure, and open source [bullet list]"
+{_PATTERNS_DOC}
 
-cta-section
-  - Short sections whose primary purpose is driving one user action
-  - Minimal text, one clear button/link
-  - "Get started", "Download", "Contact us", "Try for free" sections
-  - Example: "Ready to get started? — [Download Ubuntu]"
+---
 
-resources
-  - Sections listing 3 or more comparable, discrete items
-  - Product listings, use cases, feature comparisons, partner logos
-  - Content naturally fits a card grid layout
-  - Example: "Our products — Ubuntu Server | Ubuntu Desktop | Ubuntu Core"
+Your output rules:
+1. Run through the application workflow described above for each section.
+2. For each section, determine the best pattern and variant, citing heuristic IDs where relevant.
+3. If a section already has a pattern from the copy doc template, respect it unless a heuristic clearly overrides it.
+4. Skip "metadata" sections — they are not page content.
+5. Respond with valid JSON only. No markdown fences, no explanation outside the JSON.
+
+Output format — a JSON array, one object per section:
+{{
+  "section_id": "<from input>",
+  "heading": "<from input>",
+  "pattern": "hero" | "basic-section" | "cta-section" | "resources" | "equal-heights-row",
+  "variant": "<best variant for this pattern, e.g. 'signpost', '50/50', 'full-width', etc.>",
+  "reasoning": "<1-2 sentences citing heuristic IDs if suggesting any change, or confirming the section is fine>",
+  "data": {{}}
+}}
+
+Data schema per pattern (fill from the section content):
+  hero              : {{ title, subtitle?, body?, cta_primary_text?, cta_primary_link?, cta_secondary_text?, cta_secondary_link?, logo_url?, image_url? }}
+  basic-section     : {{ title, body?, list_items?, image_url?, image_alt?, cta_text?, cta_link? }}
+  cta-section       : {{ title, body?, cta_primary_text, cta_primary_link?, cta_secondary_text?, cta_secondary_link? }}
+  resources         : {{ title, body?, resources: [{{ title, description, link?, link_text?, image_url? }}] }}
+  equal-heights-row : {{ title, body?, items: [{{ title, body?, link_text?, link_url?, image_url? }}] }}
+
+Omit a key rather than setting it to null or empty string.
 """
 
-_SYSTEM_PROMPT = f"""You are a web page layout expert for canonical.com.
-You map sections of a product/marketing document to Vanilla Framework design patterns.
-
-{_KNOWLEDGE_BASE}
-
-Rules:
-- The FIRST section should almost always be "hero".
-- Use "cta-section" only when the section's primary purpose is a link or button.
-- Use "resources" when the section lists 3+ comparable items.
-- Default to "basic-section" for general content.
-- Extract content faithfully — do NOT invent content not present in the section.
-- Respond with valid JSON only. No markdown fences, no explanation, just the JSON array.
-"""
-
-_USER_PROMPT_TEMPLATE = """Map these document sections to Vanilla Framework patterns.
+_USER_PROMPT_TEMPLATE = """Review these parsed copy doc sections and assign each the best Vanilla Framework pattern and variant.
 
 Sections:
 {sections_json}
-
-Return a JSON array — one object per section — with these fields:
-  section_id   : string  (copy from input)
-  heading      : string  (copy from input)
-  pattern      : "hero" | "basic-section" | "cta-section" | "resources"
-  reasoning    : string  (one sentence: why this pattern fits)
-  data         : object  (content fields, see schema below)
-
-Data schema per pattern:
-  hero         : {{ title, subtitle?, body?, cta_primary_text?, cta_primary_link? }}
-  basic-section: {{ title, body?, list_items? }}
-  cta-section  : {{ title?, body?, cta_primary_text, cta_primary_link?,
-                    cta_secondary_text?, cta_secondary_link? }}
-  resources    : {{ title, resources: [{{ title, description, link?, link_text? }}] }}
-
-All fields are strings unless marked as arrays. Omit a field (don't include the key)
-rather than setting it to null or an empty string.
 """
 
 
-def map_sections_to_patterns(sections: list[dict]) -> list[dict]:
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
+def review_sections(sections: list[dict]) -> list[dict]:
+    api_key = os.environ.get("OPENROUTER_API_KEY") or os.environ.get("ANTHROPIC_API_KEY")
     if not api_key:
-        raise ValueError("ANTHROPIC_API_KEY is not set in the environment.")
+        raise ValueError("OPENROUTER_API_KEY (or ANTHROPIC_API_KEY) is not set in the environment.")
 
-    # AI_MODEL lets you swap models without touching code (e.g. claude-opus-4-7, claude-haiku-4-5)
-    model = os.environ.get("AI_MODEL", "claude-sonnet-4-6")
+    model = os.environ.get("AI_MODEL", "z-ai/glm-5.1")
 
-    client = anthropic.Anthropic(api_key=api_key)
+    client = OpenAI(
+        base_url="https://openrouter.ai/api/v1",
+        api_key=api_key,
+    )
 
-    response = client.messages.create(
+    sections_for_prompt = []
+    for s in sections:
+        entry = {
+            "section_id": s.get("id", ""),
+            "heading": s.get("heading", ""),
+            "pattern": s.get("pattern", ""),
+            "paragraphs": s.get("paragraphs", []),
+            "list_items": s.get("list_items", []),
+            "links": s.get("links", []),
+        }
+        if s.get("data"):
+            entry["data"] = s["data"]
+        if s.get("resources"):
+            entry["resources"] = s["resources"]
+        if s.get("metadata"):
+            entry["metadata"] = s["metadata"]
+        sections_for_prompt.append(entry)
+
+    response = client.chat.completions.create(
         model=model,
-        max_tokens=4096,
-        system=_SYSTEM_PROMPT,
+        max_tokens=8192,
+        temperature=0.2,
         messages=[
+            {"role": "system", "content": _SYSTEM_PROMPT},
             {
                 "role": "user",
                 "content": _USER_PROMPT_TEMPLATE.format(
-                    sections_json=json.dumps(sections, indent=2)
+                    sections_json=json.dumps(sections_for_prompt, indent=2)
                 ),
-            }
+            },
         ],
     )
 
-    raw = response.content[0].text.strip()
-
-    # Strip accidental markdown code fences
+    raw = response.choices[0].message.content.strip()
     raw = re.sub(r"^```(?:json)?\s*", "", raw)
     raw = re.sub(r"\s*```$", "", raw)
 

@@ -1,0 +1,10 @@
+{% from "_macros/vf_hero.jinja" import vf_hero %}
+{% call(slot) vf_hero(
+    title_text=title_text,
+    subtitle_text=subtitle_text,
+    layout=layout,
+    is_split_on_medium=is_split_on_medium,
+    display_blank_signpost_image_space=display_blank_signpost_image_space,
+    blocks=blocks
+) %}
+{% endcall %}

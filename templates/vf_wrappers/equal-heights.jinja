@@ -1,0 +1,13 @@
+{% from "_macros/vf_equal-heights.jinja" import vf_equal_heights %}
+{% call(slot) vf_equal_heights(
+    title_text=title_text,
+    subtitle_text=subtitle_text,
+    items=items,
+    highlight_images=highlight_images
+) %}
+{% if slot == "description" %}
+{{ description_html }}
+{% elif slot == "cta" %}
+{{ cta_html }}
+{% endif %}
+{% endcall %}

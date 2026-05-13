@@ -4,15 +4,14 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Copycat — Doc to page</title>
-  <link rel="stylesheet" href="https://unpkg.com/vanilla-framework/build/vanilla.min.css" />
+  <link
+    rel="stylesheet"
+    href="https://assets.ubuntu.com/v1/vanilla_framework_version_4.51.0.min.css"
+  />
   <style>
-    .copycat-header { background: #333; color: #fff; padding: 1.5rem 0; }
-    .copycat-header h1 { margin: 0; font-size: 1.5rem; color: #fff; }
-    .copycat-header p  { margin: 0.25rem 0 0; opacity: 0.7; font-size: 0.9rem; }
+    .step-section { display: none; }
+    .step-section.active { display: block; }
 
-    #step-2, #step-3 { display: none; }
-
-    .section-card { margin-bottom: 1.5rem; }
     .section-card .pattern-badge {
       display: inline-block;
       padding: 0.1rem 0.6rem;
@@ -21,6 +20,16 @@
       font-weight: 600;
       background: #e5e5e5;
       margin-bottom: 0.5rem;
+    }
+    .section-card .variant-badge {
+      display: inline-block;
+      padding: 0.1rem 0.5rem;
+      border-radius: 2rem;
+      font-size: 0.7rem;
+      font-weight: 500;
+      background: #d4edda;
+      margin-left: 0.4rem;
+      color: #155724;
     }
     .section-card .reasoning {
       font-size: 0.8rem;
@@ -54,89 +63,186 @@
       margin-right: 0.4rem;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
+
+    .debug-panel pre {
+      max-height: 24rem;
+      overflow: auto;
+      font-size: 0.8rem;
+      background: #f7f7f7;
+      border: 1px solid #cdcdcd;
+      padding: 1rem;
+      border-radius: 4px;
+    }
+
+    .step-indicator .step-dot {
+      display: inline-block;
+      width: 2rem;
+      height: 2rem;
+      border-radius: 50%;
+      background: #cdcdcd;
+      color: #666;
+      text-align: center;
+      line-height: 2rem;
+      font-weight: 600;
+      margin-right: 0.5rem;
+    }
+    .step-indicator .step-dot.active {
+      background: #0e8420;
+      color: #fff;
+    }
+    .step-indicator .step-dot.done {
+      background: #0066cc;
+      color: #fff;
+    }
+    .step-indicator .step-label {
+      font-size: 0.8rem;
+      color: #666;
+      margin-right: 1.5rem;
+    }
+    .step-indicator .step-label.active { color: #111; font-weight: 600; }
+
+    .parsed-json-view {
+      max-height: 30vh;
+      overflow: auto;
+      font-family: monospace;
+      font-size: 0.8rem;
+      background: #f7f7f7;
+      border: 1px solid #cdcdcd;
+      padding: 1rem;
+      border-radius: 4px;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
   </style>
 </head>
 <body>
 
-<header class="copycat-header">
-  <div class="u-fixed-width">
-    <h1>Copycat</h1>
-    <p>Transform a Google Doc into a Vanilla Framework web page using AI</p>
+<header class="p-navigation is-dark">
+  <div class="p-navigation__row">
+    <div class="p-navigation__banner">
+      <a class="p-navigation__link" href="/">
+        <span class="p-navigation__logo-title">Copycat</span>
+      </a>
+    </div>
+    <nav class="p-navigation__nav">
+      <span class="u-no-margin--bottom u-no-padding--top"
+            style="color: rgba(255,255,255,0.7); font-size: 0.875rem; align-self: center;">
+        Transform a Google Doc into a Vanilla Framework web page
+      </span>
+    </nav>
   </div>
 </header>
 
-<!-- ── Step 1: URL input ────────────────────────────────────────────── -->
-<section id="step-1" class="p-section">
+<div class="u-fixed-width" style="margin-top:1rem;">
+  <div class="step-indicator">
+    <span class="step-dot active" id="dot-1">1</span>
+    <span class="step-label active" id="label-1">Parse copy doc</span>
+    <span class="step-dot" id="dot-2">2</span>
+    <span class="step-label" id="label-2">Agent review</span>
+    <span class="step-dot" id="dot-3">3</span>
+    <span class="step-label" id="label-3">Generate page</span>
+  </div>
+</div>
+
+<hr class="p-rule"/>
+
+<section id="step-1" class="step-section active p-section">
   <div class="u-fixed-width">
-    <h2 class="p-heading--4">Step 1 &mdash; Paste your Google Doc URL</h2>
+    <h2 class="p-heading--4">Step 1 &mdash; Parse your copy doc</h2>
     <p class="u-text--muted">
-      The doc must be shared as <strong>Anyone with the link &rarr; Viewer</strong>.
+      Paste a Google Doc URL. The doc will be fetched and parsed into sections.
+      The service account must have access to the doc.
     </p>
   </div>
-  <div class="row">
-    <div class="col-9">
-      <label class="p-form__label" for="doc-url">Google Doc URL</label>
-      <input
-        id="doc-url"
-        class="p-form__control"
-        type="url"
-        placeholder="https://docs.google.com/document/d/…"
-        style="width: 100%;"
-      />
-    </div>
-    <div class="col-3" style="display:flex; align-items:flex-end;">
-      <button id="parse-btn" class="p-button--positive" style="width:100%;">
-        Parse with AI
-      </button>
+  <div class="u-fixed-width">
+    <div class="row">
+      <div class="col-9">
+        <label class="p-form__label" for="doc-url">Google Doc URL</label>
+        <input
+          id="doc-url"
+          class="p-form__control"
+          type="url"
+          placeholder="https://docs.google.com/document/d/…/edit?tab=…"
+          style="width: 100%;"
+        />
+      </div>
+      <div class="col-3" style="display:flex; align-items:flex-end;">
+        <button id="parse-btn" class="p-button--positive" style="width:100%;">
+          Parse copy doc
+        </button>
+      </div>
     </div>
   </div>
   <div class="u-fixed-width" id="step-1-status" style="margin-top:1rem;"></div>
+
+  <div class="u-fixed-width" id="parsed-output" style="margin-top:1rem; display:none;">
+    <h3 class="p-heading--5">Parsed sections</h3>
+    <div class="parsed-json-view" id="parsed-json"></div>
+  </div>
 </section>
 
-<!-- ── Step 2: Review section mappings ──────────────────────────────── -->
-<section id="step-2" class="p-section">
-  <div class="row">
-    <div class="col-8">
-      <h2 class="p-heading--4">Step 2 &mdash; Review AI-suggested patterns</h2>
-      <p class="u-text--muted">
-        Each heading from your doc is mapped to a Vanilla Framework pattern.
-        Use the dropdowns to override any suggestion.
-      </p>
-    </div>
-    <div class="col-4" style="display:flex; align-items:center; justify-content:flex-end;">
-      <button id="back-btn" class="p-button--neutral" style="margin-right:0.5rem;">
-        &larr; Back
-      </button>
-      <button id="generate-btn" class="p-button--positive">
-        Generate page &rarr;
-      </button>
+<section id="step-2" class="step-section p-section">
+  <div class="u-fixed-width">
+    <div class="row">
+      <div class="col-8">
+        <h2 class="p-heading--4">Step 2 &mdash; Send to agent for review</h2>
+        <p class="u-text--muted">
+          The AI agent will review each section against Vanilla Framework heuristics,
+          assign patterns and variants, and flag any issues.
+        </p>
+      </div>
+      <div class="col-4" style="display:flex; align-items:center; justify-content:flex-end;">
+        <button id="back-1-btn" class="p-button--neutral" style="margin-right:0.5rem;">
+          &larr; Back
+        </button>
+        <button id="review-btn" class="p-button--positive">
+          Send to agent
+        </button>
+      </div>
     </div>
   </div>
+  <div class="u-fixed-width" id="step-2-status" style="margin-top:1rem;"></div>
 
-  <div class="u-fixed-width">
+  <div class="u-fixed-width" id="review-output" style="margin-top:1.5rem; display:none;">
+    <div class="row" style="margin-bottom:1rem;">
+      <div class="col-8">
+        <h3 class="p-heading--5">Agent review results</h3>
+      </div>
+      <div class="col-4" style="display:flex; align-items:center; justify-content:flex-end;">
+        <button id="generate-btn" class="p-button--positive">
+          Generate page &rarr;
+        </button>
+      </div>
+    </div>
     <label class="p-form__label" for="page-title">Page title</label>
     <input
       id="page-title"
       class="p-form__control"
       type="text"
-      placeholder="e.g. Ubuntu for Enterprise"
-      style="max-width: 30rem;"
+      placeholder="e.g. What is MicroCloud?"
+      style="max-width: 30rem; margin-bottom:1rem;"
     />
+    <div id="sections-list"></div>
   </div>
 
-  <div class="u-fixed-width" id="sections-list" style="margin-top:1.5rem;"></div>
-  <div class="u-fixed-width" id="step-2-status" style="margin-top:1rem;"></div>
+  <div class="u-fixed-width debug-panel" style="margin-top:1.5rem;">
+    <details>
+      <summary><strong>Debug: Raw Document Elements</strong></summary>
+      <pre id="debug-raw"></pre>
+    </details>
+  </div>
 </section>
 
-<!-- ── Step 3: Preview ──────────────────────────────────────────────── -->
-<section id="step-3" class="p-section">
-  <div class="row">
-    <div class="col-8">
-      <h2 class="p-heading--4">Step 3 &mdash; Preview</h2>
-    </div>
-    <div class="col-4" style="display:flex; align-items:center; justify-content:flex-end; gap:0.5rem;">
-      <button id="back-to-review-btn" class="p-button--neutral">&larr; Back to review</button>
-      <button id="download-btn" class="p-button--positive">Download HTML</button>
+<section id="step-3" class="step-section p-section">
+  <div class="u-fixed-width">
+    <div class="row">
+      <div class="col-8">
+        <h2 class="p-heading--4">Step 3 &mdash; Preview generated page</h2>
+      </div>
+      <div class="col-4" style="display:flex; align-items:center; justify-content:flex-end; gap:0.5rem;">
+        <button id="back-2-btn" class="p-button--neutral">&larr; Back to review</button>
+        <button id="download-btn" class="p-button--positive">Download HTML</button>
+      </div>
     </div>
   </div>
   <div class="u-fixed-width">
