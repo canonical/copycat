@@ -1,4 +1,5 @@
 import html as _html
+from collections import defaultdict
 
 PATTERNS = {"hero", "basic-section", "cta-section", "resources"}
 
@@ -15,7 +16,7 @@ def _button(text: str | None, href: str | None, modifier: str = "positive") -> s
     return f'<a href="{url}" class="p-button--{modifier}">{_e(text)}</a>'
 
 
-def _render_hero(data: dict) -> str:
+def _render_hero(data: dict, variant: str = "") -> str:
     title = _e(data.get("title"))
     subtitle = _e(data.get("subtitle"))
     body = _e(data.get("body"))
@@ -24,6 +25,24 @@ def _render_hero(data: dict) -> str:
     subtitle_html = f'<p class="p-heading--4">{subtitle}</p>' if subtitle else ""
     body_html = f"<p>{body}</p>" if body else ""
 
+    if "fallback" in variant:
+        # Heading + subtitle span full width; body + CTA in a narrower row below.
+        return f"""  <section class="p-section--hero">
+    <div class="row">
+      <div class="col-12">
+        <h1>{title}</h1>
+        {subtitle_html}
+      </div>
+    </div>
+    <div class="row">
+      <div class="col-6">
+        {body_html}
+        {cta}
+      </div>
+    </div>
+  </section>"""
+
+    # default / full-width — 50/50 with empty right col (image placeholder)
     return f"""  <section class="p-section--hero">
     <div class="row row--50-50">
       <div class="col">
@@ -37,7 +56,7 @@ def _render_hero(data: dict) -> str:
   </section>"""
 
 
-def _render_basic_section(data: dict) -> str:
+def _render_basic_section(data: dict, variant: str = "") -> str:
     title = _e(data.get("title"))
     body = _e(data.get("body"))
     items = data.get("list_items") or []
@@ -48,6 +67,18 @@ def _render_basic_section(data: dict) -> str:
         lis = "\n          ".join(f"<li>{_e(i)}</li>" for i in items)
         list_html = f"<ul>\n          {lis}\n        </ul>"
 
+    if "full" in variant:
+        # full-width: title and content stack vertically
+        return f"""  <section class="p-section">
+    <div class="u-fixed-width">
+      <hr class="p-rule" />
+      <h2>{title}</h2>
+      {body_html}
+      {list_html}
+    </div>
+  </section>"""
+
+    # default: 50/50 — title left, content right
     return f"""  <section class="p-section">
     <div class="u-fixed-width">
       <hr class="p-rule" />
@@ -64,7 +95,7 @@ def _render_basic_section(data: dict) -> str:
   </section>"""
 
 
-def _render_cta_section(data: dict) -> str:
+def _render_cta_section(data: dict, variant: str = "") -> str:
     title = _e(data.get("title"))
     body = _e(data.get("body"))
     primary = _button(data.get("cta_primary_text"), data.get("cta_primary_link"))
@@ -77,6 +108,28 @@ def _render_cta_section(data: dict) -> str:
     title_html = f"<h2>{title}</h2>" if title else ""
     body_html = f"<p>{body}</p>" if body else ""
 
+    if "25" in variant:
+        # 25/75: title left quarter, body + buttons right three-quarters
+        buttons_html = (
+            f"<div>{primary}\n          {secondary}</div>"
+            if primary or secondary else ""
+        )
+        return f"""  <section class="p-section">
+    <div class="u-fixed-width">
+      <hr class="p-rule" />
+    </div>
+    <div class="row">
+      <div class="col-3">
+        {title_html}
+      </div>
+      <div class="col-9">
+        {body_html}
+        {buttons_html}
+      </div>
+    </div>
+  </section>"""
+
+    # default: full-width with CTA block
     return f"""  <section class="p-section">
     <div class="u-fixed-width">
       <hr class="p-rule" />
@@ -92,21 +145,15 @@ def _render_cta_section(data: dict) -> str:
   </section>"""
 
 
-def _render_resources(data: dict) -> str:
-    title = _e(data.get("title"))
-    resources = data.get("resources") or []
-
-    cards = []
-    for r in resources:
-        r_title = _e(r.get("title"))
-        r_desc = _e(r.get("description"))
-        r_link = r.get("link")
-        r_link_text = _e(r.get("link_text") or "Learn more")
-        link_html = (
-            f'<a href="{_e(r_link)}">{r_link_text} &rsaquo;</a>' if r_link else ""
-        )
-        cards.append(
-            f"""      <div class="col-3 col-medium-2">
+def _resource_card(r: dict) -> str:
+    r_title = _e(r.get("title"))
+    r_desc = _e(r.get("description"))
+    r_link = r.get("link")
+    r_link_text = _e(r.get("link_text") or "Learn more")
+    link_html = (
+        f'<a href="{_e(r_link)}">{r_link_text} &rsaquo;</a>' if r_link else ""
+    )
+    return f"""      <div class="col-3 col-medium-2">
         <div class="p-card">
           <div class="p-card__content">
             <h3 class="p-heading--5">{r_title}</h3>
@@ -115,15 +162,47 @@ def _render_resources(data: dict) -> str:
           </div>
         </div>
       </div>"""
-        )
 
-    cards_html = "\n".join(cards)
 
-    return f"""  <section class="p-section">
-    <div class="u-fixed-width">
+def _render_resources(data: dict, variant: str = "") -> str:
+    title = _e(data.get("title"))
+    resources = data.get("resources") or []
+
+    header = f"""  <div class="u-fixed-width">
       <hr class="p-rule" />
       <h2>{title}</h2>
-    </div>
+    </div>"""
+
+    if "categor" in variant and "without" not in variant:
+        # Group cards by their optional "category" field
+        groups: dict[str, list] = defaultdict(list)
+        order: list[str] = []
+        for r in resources:
+            cat = r.get("category") or ""
+            if cat not in groups:
+                order.append(cat)
+            groups[cat].append(r)
+
+        sections_html = []
+        for cat in order:
+            cat_heading = (
+                f'    <div class="u-fixed-width"><h3>{_e(cat)}</h3></div>\n'
+                if cat else ""
+            )
+            cards = "\n".join(_resource_card(r) for r in groups[cat])
+            sections_html.append(
+                f"{cat_heading}    <div class=\"row\">\n{cards}\n    </div>"
+            )
+
+        return f"""  <section class="p-section">
+{header}
+{"".join(sections_html)}
+  </section>"""
+
+    # default: without categories
+    cards_html = "\n".join(_resource_card(r) for r in resources)
+    return f"""  <section class="p-section">
+{header}
     <div class="row">
 {cards_html}
     </div>
@@ -140,9 +219,10 @@ _RENDERERS = {
 
 def render_section(section: dict) -> str:
     pattern = section.get("pattern", "basic-section")
+    variant = (section.get("variant") or "").lower()
     data = section.get("data") or {}
     renderer = _RENDERERS.get(pattern, _render_basic_section)
-    return renderer(data)
+    return renderer(data, variant)
 
 
 def generate_page(sections: list[dict], page_title: str = "Generated Page") -> str:

@@ -51,7 +51,8 @@ Data schema per pattern:
   basic-section: {{ title, body?, list_items? }}
   cta-section  : {{ title?, body?, cta_primary_text, cta_primary_link?,
                     cta_secondary_text?, cta_secondary_link? }}
-  resources    : {{ title, resources: [{{ title, description, link?, link_text? }}] }}
+  resources    : {{ title, resources: [{{ title, description, link?, link_text?, category? }}] }}
+                  (set category on each item when variant is "with categories")
 
 Omit any field rather than setting it to null or an empty string.
 """

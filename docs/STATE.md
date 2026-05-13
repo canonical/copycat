@@ -8,7 +8,7 @@
 
 ## Last updated
 
-**2026-05-13** — Connected vanilla-pattern-review.md to mapper; richer pattern output with heuristics, variants, issues.
+**2026-05-13** — Implemented variant rendering for all four patterns.
 
 ---
 
@@ -18,6 +18,7 @@
 - `copycat/fetcher.py` — converts a Google Doc URL to its export URL and fetches HTML
 - `copycat/parser.py` — splits exported HTML into sections on H1/H2/H3 boundaries; unwraps Google redirect links
 - `copycat/mapper.py` — sends parsed sections to the AI model using `docs/vanilla-pattern-review.md` as the system prompt; returns richer JSON including `ideal_pattern`, `variant`, `heuristics`, `issues` per section
+- `copycat/generator.py` — renders all 4 patterns with variant support: hero (`fallback`), basic-section (`full-width`), cta-section (`25/75`), resources (`with categories`)
 - `copycat/generator.py` — renders all 4 patterns (hero, basic-section, cta-section, resources) as Vanilla Framework HTML
 - `templates/index.html` + `static/js/app.js` — 3-step UI: URL input → section review cards with pattern dropdowns → iframe preview + download
 
@@ -30,7 +31,6 @@
 - **Images not supported** — images in the Google Doc are silently ignored; no placeholder is inserted in the generated page
 - **Pre-heading content dropped** — text appearing before the first H1/H2/H3 in the doc is not collected; the parser starts at the first heading
 - **Pattern switch data mismatch** — when the user changes a pattern dropdown, the `data` object remains what the AI generated for the original pattern; the new pattern renderer just uses what fields it finds, which usually works but can produce thin output
-- **Variant not rendered** — the AI now recommends a `variant` per section (e.g. "50/50", "full-width") but `generator.py` does not yet implement variant-specific HTML; all patterns render their default layout
 - **No test suite** — no unit or integration tests exist
 - **No Jinja2 output option** — output is standalone HTML only; cannot generate canonical.com-compatible Jinja2 templates
 
