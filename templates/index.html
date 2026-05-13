@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Copycat — Doc to page</title>
+  <link rel="stylesheet" href="https://unpkg.com/vanilla-framework/build/vanilla.min.css" />
+  <style>
+    .copycat-header { background: #333; color: #fff; padding: 1.5rem 0; }
+    .copycat-header h1 { margin: 0; font-size: 1.5rem; color: #fff; }
+    .copycat-header p  { margin: 0.25rem 0 0; opacity: 0.7; font-size: 0.9rem; }
+
+    #step-2, #step-3 { display: none; }
+
+    .section-card { margin-bottom: 1.5rem; }
+    .section-card .pattern-badge {
+      display: inline-block;
+      padding: 0.1rem 0.6rem;
+      border-radius: 2rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: #e5e5e5;
+      margin-bottom: 0.5rem;
+    }
+    .section-card .reasoning {
+      font-size: 0.8rem;
+      color: #666;
+      margin-top: 0.25rem;
+    }
+    .section-card .content-preview {
+      font-size: 0.85rem;
+      color: #444;
+      margin-top: 0.5rem;
+      max-height: 4rem;
+      overflow: hidden;
+    }
+
+    #preview-frame {
+      width: 100%;
+      height: 70vh;
+      border: 1px solid #d9d9d9;
+      border-radius: 4px;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 1rem;
+      height: 1rem;
+      border: 2px solid #ccc;
+      border-top-color: #333;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 0.4rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<header class="copycat-header">
+  <div class="u-fixed-width">
+    <h1>Copycat</h1>
+    <p>Transform a Google Doc into a Vanilla Framework web page using AI</p>
+  </div>
+</header>
+
+<!-- ── Step 1: URL input ────────────────────────────────────────────── -->
+<section id="step-1" class="p-section">
+  <div class="u-fixed-width">
+    <h2 class="p-heading--4">Step 1 &mdash; Paste your Google Doc URL</h2>
+    <p class="u-text--muted">
+      The doc must be shared as <strong>Anyone with the link &rarr; Viewer</strong>.
+    </p>
+  </div>
+  <div class="row">
+    <div class="col-9">
+      <label class="p-form__label" for="doc-url">Google Doc URL</label>
+      <input
+        id="doc-url"
+        class="p-form__control"
+        type="url"
+        placeholder="https://docs.google.com/document/d/…"
+        style="width: 100%;"
+      />
+    </div>
+    <div class="col-3" style="display:flex; align-items:flex-end;">
+      <button id="parse-btn" class="p-button--positive" style="width:100%;">
+        Parse with AI
+      </button>
+    </div>
+  </div>
+  <div class="u-fixed-width" id="step-1-status" style="margin-top:1rem;"></div>
+</section>
+
+<!-- ── Step 2: Review section mappings ──────────────────────────────── -->
+<section id="step-2" class="p-section">
+  <div class="row">
+    <div class="col-8">
+      <h2 class="p-heading--4">Step 2 &mdash; Review AI-suggested patterns</h2>
+      <p class="u-text--muted">
+        Each heading from your doc is mapped to a Vanilla Framework pattern.
+        Use the dropdowns to override any suggestion.
+      </p>
+    </div>
+    <div class="col-4" style="display:flex; align-items:center; justify-content:flex-end;">
+      <button id="back-btn" class="p-button--neutral" style="margin-right:0.5rem;">
+        &larr; Back
+      </button>
+      <button id="generate-btn" class="p-button--positive">
+        Generate page &rarr;
+      </button>
+    </div>
+  </div>
+
+  <div class="u-fixed-width">
+    <label class="p-form__label" for="page-title">Page title</label>
+    <input
+      id="page-title"
+      class="p-form__control"
+      type="text"
+      placeholder="e.g. Ubuntu for Enterprise"
+      style="max-width: 30rem;"
+    />
+  </div>
+
+  <div class="u-fixed-width" id="sections-list" style="margin-top:1.5rem;"></div>
+  <div class="u-fixed-width" id="step-2-status" style="margin-top:1rem;"></div>
+</section>
+
+<!-- ── Step 3: Preview ──────────────────────────────────────────────── -->
+<section id="step-3" class="p-section">
+  <div class="row">
+    <div class="col-8">
+      <h2 class="p-heading--4">Step 3 &mdash; Preview</h2>
+    </div>
+    <div class="col-4" style="display:flex; align-items:center; justify-content:flex-end; gap:0.5rem;">
+      <button id="back-to-review-btn" class="p-button--neutral">&larr; Back to review</button>
+      <button id="download-btn" class="p-button--positive">Download HTML</button>
+    </div>
+  </div>
+  <div class="u-fixed-width">
+    <iframe id="preview-frame" title="Generated page preview"></iframe>
+  </div>
+</section>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>
