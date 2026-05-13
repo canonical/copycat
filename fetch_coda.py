@@ -16,7 +16,7 @@ import json
 
 
 BASE_URL = "https://coda.io/apis/v1"
-_DOC_ID_RE = re.compile(r"_d([a-zA-Z0-9_-]+)")
+_DOC_ID_RE = re.compile(r"_d_?([a-zA-Z0-9-]+)")
 
 
 def _token() -> str:
@@ -41,7 +41,7 @@ def _get(path: str, params: dict = None) -> dict:
                 time.sleep(2 ** attempt)
                 continue
             body = e.read().decode(errors="replace")
-            sys.exit(f"API error {e.code}: {body}")
+            sys.exit(f"API error {e.code} on {url}:\n{body}")
         except urllib.error.URLError as e:
             sys.exit(f"Network error: {e.reason}")
     sys.exit("Too many rate-limit responses from Coda. Try again in a few seconds.")
@@ -65,12 +65,18 @@ def _post(path: str, body: dict = None) -> dict:
 
 def extract_doc_id(url_or_id: str) -> str:
     # Strip anything after # (page anchors)
-    url_or_id = url_or_id.split("#")[0]
-    match = _DOC_ID_RE.search(url_or_id)
-    if match:
-        return match.group(1)
+    url_or_id = url_or_id.split("#")[0].rstrip("/")
     if "coda.io" in url_or_id:
-        sys.exit(f"Could not extract doc ID from: {url_or_id}\nExpected format: https://coda.io/d/DocTitle_dXXXXXX")
+        # Try _d{id} pattern first (most common)
+        match = _DOC_ID_RE.search(url_or_id)
+        if match:
+            doc_id = match.group(1)
+            print(f"[debug] Extracted doc ID: {doc_id}", file=sys.stderr)
+            return doc_id
+        # Fall back to last path segment
+        last = url_or_id.rstrip("/").split("/")[-1]
+        print(f"[debug] Using last URL segment as doc ID: {last}", file=sys.stderr)
+        return last
     return url_or_id
 
 
